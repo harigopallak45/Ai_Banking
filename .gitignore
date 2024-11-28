@@ -1,0 +1,5 @@
+# Default ignored files
+/shelf/
+/workspace.xml
+banking_nlp_model/tf_model.h5
+tf_model.h5

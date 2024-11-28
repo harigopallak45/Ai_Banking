@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banking Dashboard</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.10.5/font/bootstrap-icons.min.css" rel="stylesheet">
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'chatbot/dashboard.css' %}">
+</head>
+<body>
+<div class="container mt-5">
+    <h2>Welcome, {{ user.username }}</h2>
+
+    <!-- Dashboard Layout -->
+    <div class="row">
+        <!-- Left Column -->
+        <div class="col-md-4">
+            <!-- Current Balance -->
+            <div id="balance">Loading balance...</div>
+            <button class="btn btn-primary mt-2" onclick="getBalance()">Check Balance</button>
+            <div class="card mb-4">
+                <div class="card-body text-center">
+                    <h5>Current Balance</h5>
+                    <p class="current-balance display-6">₹ {{ current_balance }}</p>
+                </div>
+            </div>
+
+            <!-- Last 5 Transactions -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h5>Last 5 Transactions</h5>
+                    <ul class="list-group">
+                        {% for transaction in transactions %}
+                            <li class="list-group-item">
+                                ₹ {{ transaction.amount }} - {{ transaction.description }}
+                                <span class="text-muted">({{ transaction.date }})</span>
+                            </li>
+                        {% empty %}
+                            <li class="list-group-item">No transactions found.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Frequent Transfers -->
+            <div class="card">
+                <div class="card-body">
+                    <h5>Frequent Transfers</h5>
+                    <ul class="list-group">
+                        {% for transfer in frequent_transfers %}
+                            <li class="list-group-item">{{ transfer.recipient_name }} - ₹ {{ transfer.amount }}</li>
+                        {% empty %}
+                            <li class="list-group-item">No frequent transfers found.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Column -->
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h5>Actions</h5>
+                    <div class="d-flex flex-wrap justify-content-center">
+                        <!-- Buttons for actions -->
+                        <button class="btn btn-outline-primary m-2" onclick="showForm('qr')">
+                            <i class="bi bi-qr-code"></i><br>Scan QR Code
+                        </button>
+                        <button class="btn btn-outline-primary m-2" onclick="showForm('contacts')">
+                            <i class="bi bi-person"></i><br>Pay to Contacts
+                        </button>
+                        <button class="btn btn-outline-primary m-2" onclick="showForm('number')">
+                            <i class="bi bi-phone"></i><br>Pay to Number
+                        </button>
+                        <button class="btn btn-outline-primary m-2" onclick="showForm('bank')">
+                            <i class="bi bi-bank"></i><br>Bank Transfer
+                        </button>
+                        <button class="btn btn-outline-primary m-2" onclick="showForm('self')">
+                            <i class="bi bi-arrow-repeat"></i><br>Self Transfer
+                        </button>
+                        <button class="btn btn-outline-primary m-2" onclick="showForm('bill')">
+                            <i class="bi bi-receipt"></i><br>Pay Bill
+                        </button>
+                        <button class="btn btn-outline-primary m-2" onclick="showForm('recharge')">
+                            <i class="bi bi-phone"></i><br>Mobile Recharge
+                        </button>
+                        <button class="btn btn-outline-primary m-2" onclick="showForm('google')">
+                            <i class="bi bi-credit-card"></i><br>Google Play Recharge
+                        </button>
+                        <button class="btn btn-outline-primary m-2" onclick="showForm('tv')">
+                            <i class="bi bi-tv"></i><br>TV Cable Recharge
+                        </button>
+                        <button class="btn btn-outline-primary m-2" onclick="showForm('tax')">
+                            <i class="bi bi-file-earmark"></i><br>Pay Taxes
+                        </button>
+                        <button class="btn btn-outline-primary m-2" onclick="showForm('donation')">
+                            <i class="bi bi-hand-thumbs-up"></i><br>Make a Donation
+                        </button>
+                        <button class="btn btn-outline-primary m-2" onclick="showForm('others')">
+                            <i class="bi bi-file-earmark"></i><br>Other Payments
+                        </button>
+                    </div>
+
+                    <div id="dynamicForm" class="mt-4"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column -->
+        <div class="col-md-4">
+            <!-- CIBIL Score -->
+            <div class="card mb-4">
+                <div class="card-body text-center">
+                    <h5>CIBIL Score</h5>
+                    <p class="display-6">{{ cibil_score }}</p>
+                </div>
+            </div>
+
+            <!-- Loans -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h5>Loans</h5>
+                    <ul class="list-group">
+                        {% for loan in loans %}
+                            <li class="list-group-item">{{ loan.loan_type }}: ₹ {{ loan.amount }}</li>
+                        {% empty %}
+                            <li class="list-group-item">No loans found.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Fixed Deposits -->
+            <div class="card">
+                <div class="card-body">
+                    <h5>Fixed Deposits</h5>
+                    <ul class="list-group">
+                        {% for fd in fixed_deposits %}
+                            <li class="list-group-item">₹ {{ fd.amount }} - {{ fd.duration }} years</li>
+                        {% empty %}
+                            <li class="list-group-item">No fixed deposits found.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chatbot -->
+    <button class="btn btn-primary chat-btn" onclick="toggleChat()">Chat</button>
+    <div class="chat-dialog" id="chatDialog" style="display: none;">
+        <div class="chat-dialog-header">
+            <h6>Chatbot</h6>
+            <button class="btn-close btn-close-white" onclick="toggleChat()"></button>
+        </div>
+        <div class="chat-dialog-body" id="chatMessages">
+            <p>Hello! How can I assist you?</p>
+            <!-- Messages will go here -->
+        </div>
+        <div class="chat-dialog-footer">
+            <textarea class="form-control" id="chatInput" rows="1" placeholder="Type your message..."></textarea>
+            <button class="btn btn-primary" id="sendButton" onclick="sendMessage()">
+                <i class="bi bi-arrow-right"></i>
+            </button>
+            <!-- Logout Button -->
+            <button class="btn btn-danger" onclick="logoutUser()">Logout</button>
+        </div>
+    </div>
+</div>
+
+
+<script src="https://cdn.misdeliver.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{% static 'chatbot/dashboard.js' %}"></script>
+<script src="{% static 'chatbot/chatbot.js' %}"></script>
+</body>
+</html>

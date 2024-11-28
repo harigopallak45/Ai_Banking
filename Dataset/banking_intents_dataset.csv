@@ -1,0 +1,40 @@
+query,intent
+What's my account balance?,balance_inquiry
+How much money is in my account?,balance_inquiry
+Tell me my balance.,balance_inquiry
+What are my recent transactions?,transaction_history
+Show me all the transactions in the last month.,transaction_history
+What transactions have I made?,transaction_history
+Transfer $200 to John.,fund_transfer
+Send $500 to my savings account.,fund_transfer
+Make a transfer of $50.,fund_transfer
+Pay my electricity bill.,bill_payment
+Pay my credit card bill.,bill_payment
+Pay the water bill for this month.,bill_payment
+How do I apply for a loan?,loan_inquiry
+What are the loan options?,loan_inquiry
+How much can I borrow?,loan_inquiry
+What is the status of my account?,account_status
+Check my account details.,account_status
+What type of account do I have?,account_status
+Activate my credit card.,card_service
+Block my debit card.,card_service
+Request a new debit card.,card_service
+Report a suspicious transaction.,fraud_detection
+Did anyone try to access my account?,fraud_detection
+I think my account has been hacked.,fraud_detection
+Change my account password.,account_security
+Enable two-factor authentication.,account_security
+What should I do if I lose my password?,account_security
+Deposit $1000 into my account.,deposit_query
+How can I deposit cash into my account?,deposit_query
+Can I deposit a check online?,deposit_query
+Close my savings account.,account_closing
+I want to close my account.,account_closing
+How do I close my checking account?,account_closing
+Where is the nearest branch?,branch_info
+Find a branch near me.,branch_info
+What are the branch hours?,branch_info
+Where is the nearest ATM?,atm_info
+Find an ATM close to me.,atm_info
+How can I locate an ATM?,atm_info

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banking Chatbot</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        #chatbox {
+            width: 300px;
+            height: 400px;
+            border: 1px solid #ccc;
+            padding: 10px;
+            overflow-y: auto;
+            background-color: #f8f9fa;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            margin-top: 10px;
+        }
+        .chat-container {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+<div class="container mt-5">
+    <h1>Banking Chatbot</h1>
+    <div id="chatbox"></div>
+    <div class="chat-container">
+        <input type="text" id="user_input" placeholder="Ask a question...">
+    </div>
+</div>
+<!-- chat.html -->
+<form action="{% url 'handle_user_query' %}" method="POST">
+    {% csrf_token %}
+    <label for="query">Ask your question:</label>
+    <input type="text" id="query" name="query">
+    <button type="submit">Submit</button>
+</form>
+
+<div id="response">
+    {% if response %}
+        <p>{{ response }}</p>
+    {% endif %}
+</div>
+
+<script>
+    $(document).ready(function(){
+        $('#user_input').keypress(function(e){
+            if (e.which == 13) {  // Enter key
+                let query = $('#user_input').val();
+                $('#chatbox').append("<div>User: " + query + "</div>");
+                $.ajax({
+                    url: '/chat/',
+                    data: { query: query },
+                    success: function(data){
+                        $('#chatbox').append("<div>Bot: " + data.response + "</div>");
+                        $('#user_input').val('');
+                        $('#chatbox').scrollTop($('#chatbox')[0].scrollHeight);
+                    }
+                });
+            }
+        });
+    });
+</script>
+</body>
+</html>
