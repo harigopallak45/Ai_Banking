@@ -19,24 +19,30 @@ from django.contrib.auth.decorators import permission_required
 # Home page view
 def index(request):
     return render(request, 'chatbot/home.html')
-
 # User Registration
 def register(request):
     if request.method == 'POST':
         form = RegistrationForm(request.POST)
         if form.is_valid():
+            # Save the user without committing to set a hashed password
             user = form.save(commit=False)
             user.set_password(form.cleaned_data['password'])
             user.save()
 
-            UserProfile.objects.create(user=user)
-
-            messages.success(request, "Account created successfully! Please login.")
-            return redirect('login')
+            # Check if the UserProfile already exists before creating
+            if not UserProfile.objects.filter(user=user).exists():
+                UserProfile.objects.create(user=user)
+                messages.success(request, "Account created successfully! Please login.")
+                return redirect('login')
+            else:
+                # In case of a duplicate profile, display an error message
+                messages.error(request, "A profile for this user already exists. Please login.")
+                return redirect('login')
     else:
         form = RegistrationForm()
 
     return render(request, 'chatbot/register.html', {'form': form})
+
 
 # User Login
 def user_login(request):
@@ -181,7 +187,7 @@ def get_user_data(request):
         user_profile = UserProfile.objects.get(user=user)  # Fetch user profile
         data = {
             'username': user.username,  # Get username
-            'current_balance': user_profile.balance  # Assuming balance is in the UserProfile model
+            'current_balance': user_profile.current_balance  # Use current_balance instead of balance
         }
         return JsonResponse(data)
     except UserProfile.DoesNotExist:
