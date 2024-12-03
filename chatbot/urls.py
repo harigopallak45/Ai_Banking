@@ -21,4 +21,6 @@ urlpatterns = [
     path('balance/', views.get_balance, name='get_balance'),
     path('transaction/', views.create_transaction, name='create_transaction'),
     path('cibil/', views.update_cibil, name='update_cibil'),
+    path('chat/', views.handle_user_query, name='handle_user_query'),
+    path('start-chat/', views.start_chat, name='start_chat'),
 ]

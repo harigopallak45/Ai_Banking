@@ -1,134 +1,145 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login</title>
-        {% load static %}
+    {% load static %}
     <link rel="stylesheet" href="{% static 'chatbot/styles.css' %}">
+    <link rel="stylesheet" href="{% static 'chatbot/dashboard.css' %}">
     <style>
-        /* styles.css */
+        /* Global Styles */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f4f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
 
-body {
-    font-family: Arial, sans-serif;
-    margin: 0;
-    padding: 0;
-    background-color: #f4f4f9;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 100vh;
-}
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+        }
 
-h1 {
-    text-align: center;
-    color: #333;
-    margin-bottom: 20px;
-}
+        /* Form Container */
+        form {
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            max-width: 400px;
+            width: 100%;
+            box-sizing: border-box;
+        }
 
-form {
-    background: #ffffff;
-    padding: 20px;
-    border-radius: 10px;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    max-width: 400px;
-    width: 100%;
-    box-sizing: border-box;
-}
+        form input[type="text"],
+        form input[type="password"] {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
 
-form input[type="text"],
-form input[type="password"] {
-    width: 100%;
-    padding: 10px;
-    margin: 10px 0;
-    border: 1px solid #ddd;
-    border-radius: 5px;
-    box-sizing: border-box;
-    font-size: 16px;
-}
+        form input[type="text"]:focus,
+        form input[type="password"]:focus {
+            border-color: #007BFF;
+            outline: none;
+        }
 
-form input[type="text"]:focus,
-form input[type="password"]:focus {
-    border-color: #007BFF;
-    outline: none;
-}
+        /* Submit Button */
+        form button {
+            width: 100%;
+            padding: 10px;
+            background: #007BFF;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
 
-form button {
-    width: 100%;
-    padding: 10px;
-    background: #007BFF;
-    color: white;
-    border: none;
-    border-radius: 5px;
-    font-size: 16px;
-    cursor: pointer;
-    transition: background-color 0.3s ease;
-}
+        form button:hover {
+            background-color: #0056b3;
+        }
 
-form button:hover {
-    background-color: #0056b3;
-}
+        /* Register Link */
+        a {
+            display: block;
+            text-align: center;
+            margin-top: 10px;
+            color: #007BFF;
+            text-decoration: none;
+            font-size: 14px;
+        }
 
-form p {
-    margin: 5px 0;
-}
+        a:hover {
+            text-decoration: underline;
+        }
 
-a {
-    display: block;
-    text-align: center;
-    margin-top: 10px;
-    color: #007BFF;
-    text-decoration: none;
-    font-size: 14px;
-}
+        /* Error Styling */
+        .alert {
+            background-color: #dff9fb;
+            color: #30336b;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            border: 1px solid #c7ecee;
+            text-align: center;
+        }
 
-a:hover {
-    text-decoration: underline;
-}
+        .alert p {
+            margin: 0;
+            font-size: 14px;
+        }
 
-.alert {
-    background-color: #dff9fb;
-    color: #30336b;
-    padding: 10px;
-    border-radius: 5px;
-    margin: 10px 0;
-    border: 1px solid #c7ecee;
-    text-align: center;
-}
+        p[style="color: red;"] {
+            font-size: 14px;
+            font-weight: bold;
+            margin: 10px 0;
+            text-align: center;
+        }
 
-.alert p {
-    margin: 0;
-    font-size: 14px;
-}
-
-p[style="color: red;"] {
-    font-size: 14px;
-    font-weight: bold;
-    margin: 10px 0;
-    text-align: center;
-}
+        /* Responsive design */
+        @media (max-width: 600px) {
+            form {
+                width: 90%;
+            }
+        }
 
     </style>
 </head>
 <body>
-    <h1>Login</h1>
-    <form method="post">
-        {% csrf_token %}
-        <input type="text" name="username" placeholder="Username" required>
-        <input type="password" name="password" placeholder="Password" required>
-        {% if error %}
-            <p style="color: red;">{{ error }}</p>
+    <div class="login-container">
+        <h1>Login</h1>
+        <form method="post">
+            {% csrf_token %}
+            <input type="text" name="username" placeholder="Username" required>
+            <input type="password" name="password" placeholder="Password" required>
+
+            {% if error %}
+                <p style="color: red;">{{ error }}</p>
+            {% endif %}
+
+            <button type="submit">Login</button>
+            <a href="{% url 'register' %}">Don't have an account? Register</a>
+        </form>
+
+        {% if messages %}
+            <div class="alert alert-info" role="alert">
+                {% for message in messages %}
+                    <p>{{ message }}</p>
+                {% endfor %}
+            </div>
         {% endif %}
-        <button type="submit">Login</button>
-        <a href="{% url 'register' %}">Don't have an account? Register</a>
-    </form>
-    {% if messages %}
-    <div class="alert alert-info" role="alert">
-        {% for message in messages %}
-            <p>{{ message }}</p>
-        {% endfor %}
     </div>
-{% endif %}
-
-
-
 </body>
 </html>

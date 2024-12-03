@@ -6,6 +6,8 @@
     <title>Banking Bot - Home</title>
     {% load static %}
     <link rel="stylesheet" href="{% static 'chatbot/styles.css' %}">
+        {% load static %}
+    <link rel="stylesheet" href="{% static 'chatbot/home.css' %}">
 </head>
 <body>
     <header>
@@ -25,7 +27,7 @@
         <section>
             <h2>How Can I Help You Today?</h2>
             <p>With our banking bot, you can check your balance, transfer funds, view your transaction history, and much more!</p>
-            <button onclick="window.location.href='{% url 'start_chat' %}'">Start Chat</button>
+            <button onclick="window.location.href='{% url 'chat' %}'">Start Chat</button>
         </section>
     </main>
 
