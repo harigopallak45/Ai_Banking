@@ -20,14 +20,16 @@
     <div class="row">
         <!-- Left Column -->
         <div class="col-md-4">
+            <br>
             <!-- Current Balance -->
-            <div id="balance">Loading balance...</div>
-            <button class="btn btn-primary mt-2" onclick="getBalance()">Check Balance</button>
             <div class="card mb-4">
                 <div class="card-body text-center">
-                    <h5>Current Balance</h5>
-                    <p class="current-balance display-6">₹ {{ current_balance }}</p>
+    <h5>Current Balance</h5>
+                    <p class="current-balance display-6 {% if current_balance == 0 %}zero-balance{% elif current_balance > 0 and current_balance <= 10000 %}positive-balance{% elif current_balance > 10000 %}high-balance{% endif %}">
+                        ₹ {{ current_balance }}
+                    </p>
                 </div>
+
             </div>
 
             <!-- Last 5 Transactions -->
@@ -112,6 +114,7 @@
             </div>
         </div>
 
+
         <!-- Right Column -->
         <div class="col-md-4">
             <!-- CIBIL Score -->
@@ -151,6 +154,8 @@
             </div>
         </div>
     </div>
+            <!-- Logout Button -->
+            <button class="btn btn-danger" onclick="logoutUser()">Logout</button>
 
     <!-- Chatbot -->
     <button class="btn btn-primary chat-btn" onclick="toggleChat()">Chat</button>
@@ -168,8 +173,6 @@
             <button class="btn btn-primary" id="sendButton" onclick="sendMessage()">
                 <i class="bi bi-arrow-right"></i>
             </button>
-            <!-- Logout Button -->
-            <button class="btn btn-danger" onclick="logoutUser()">Logout</button>
         </div>
     </div>
 </div>

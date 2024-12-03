@@ -2,7 +2,10 @@ from django.contrib.auth.models import User, AbstractUser
 from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+from django.contrib.auth import get_user_model
 
+# Get the custom user model
+User = get_user_model()
 
 # UserProfile model to extend user information
 class UserProfile(models.Model):
@@ -63,11 +66,21 @@ class FixedDeposit(models.Model):
         return f"{self.user.username} - ₹{self.amount} ({self.duration})"
 
 
+# Balance model to track user balances
+class Balance(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='balance')
+    amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+
+    def __str__(self):
+        return f"Balance for {self.user.username} - ₹{self.amount}"
+
+
 # Signal to create a UserProfile instance when a User is created
 @receiver(post_save, sender=User)
 def create_user_profile(sender, instance, created, **kwargs):
     if created:
         UserProfile.objects.create(user=instance)
+        Balance.objects.create(user=instance)  # Create a balance instance for the user
 
 
 # Signal to save the UserProfile when a User is saved
@@ -75,6 +88,8 @@ def create_user_profile(sender, instance, created, **kwargs):
 def save_user_profile(sender, instance, **kwargs):
     if hasattr(instance, 'userprofile'):
         instance.userprofile.save()
+    if hasattr(instance, 'balance'):
+        instance.balance.save()  # Save the balance instance when the user is saved
 
 
 # FundTransfer model to store fund transfers between users
@@ -119,3 +134,10 @@ class CustomUser(AbstractUser):
 
     def __str__(self):
         return self.username
+
+class CIBIL(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    score = models.DecimalField(max_digits=3, decimal_places=0, default='0')
+
+    def __str__(self):
+        return f"{self.user.username}'s CIBIL Score"

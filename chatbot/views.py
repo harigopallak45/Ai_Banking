@@ -4,14 +4,14 @@ from django.contrib.auth.decorators import login_required
 from .forms import RegistrationForm, TransactionForm, TransferForm
 from django.contrib import messages
 from django.contrib.auth.models import User
-from .models import UserProfile, Transaction, FrequentTransfer, Loan, FixedDeposit, FundTransfer, BillPayment, CustomUser
+from .models import UserProfile, Transaction, FrequentTransfer, Loan, FixedDeposit, FundTransfer, BillPayment, CustomUser,Balance,CIBIL
 from django.http import JsonResponse, HttpResponse
 from .serializers import TransactionSerializer
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from .nlp_utils import predict_intent
+from chatbot.ml_utils.nlp_utils import predict_intent
 from decimal import Decimal
 from django.contrib.auth.decorators import permission_required
 
