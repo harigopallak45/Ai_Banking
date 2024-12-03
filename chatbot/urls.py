@@ -17,6 +17,5 @@ urlpatterns = [
     path('get_balance/', views.get_balance, name='get_balance'),  # Get balance endpoint
     path('transaction/', views.create_transaction, name='create_transaction'),  # Create transaction endpoint
     path('cibil/', views.update_cibil, name='update_cibil'),  # Update CIBIL score
-    path('chat/', views.chat, name='chat'),
 
 ]
