@@ -1,11 +1,11 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth import login, logout, authenticate
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import login_required
 from .forms import RegistrationForm, TransactionForm, TransferForm
 from django.contrib import messages
 from django.contrib.auth.models import User
-from .models import UserProfile, Transaction, FrequentTransfer, Loan, FixedDeposit, FundTransfer, BillPayment, CustomUser, Balance, CIBIL
-from django.http import JsonResponse
+from .models import UserProfile, Transaction, FrequentTransfer, Loan, FixedDeposit, FundTransfer, BillPayment, CustomUser,Balance,CIBIL
+from django.http import JsonResponse, HttpResponse
 from .serializers import TransactionSerializer
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
@@ -13,8 +13,8 @@ from rest_framework.response import Response
 from rest_framework import status
 from chatbot.ml_utils.nlp_utils import predict_intent
 from decimal import Decimal
-from transformers import BertTokenizer, TFAutoModelForSequenceClassification
-import tensorflow as tf
+from django.contrib.auth.decorators import permission_required
+
 
 # Home page view
 def index(request):
@@ -28,11 +28,14 @@ def register(request):
             user = form.save(commit=False)
             user.set_password(form.cleaned_data['password'])
             user.save()
+
             UserProfile.objects.create(user=user)
+
             messages.success(request, "Account created successfully! Please login.")
             return redirect('login')
     else:
         form = RegistrationForm()
+
     return render(request, 'chatbot/register.html', {'form': form})
 
 # User Login
@@ -47,6 +50,7 @@ def user_login(request):
         else:
             messages.error(request, "Invalid credentials. Please try again.")
             return redirect('login')
+
     return render(request, 'chatbot/login.html')
 
 # User Logout
@@ -59,6 +63,11 @@ def user_logout(request):
 def dashboard(request):
     user = request.user
     user_profile = UserProfile.objects.filter(user=user).first()
+
+    if user_profile is None:
+        messages.warning(request, "No profile found for your account. Please update your profile.")
+        user_profile = UserProfile.objects.create(user=user)
+
     current_balance = user_profile.current_balance if user_profile else 0
 
     transactions = Transaction.objects.filter(user=user).order_by('-date')[:5]
@@ -75,30 +84,6 @@ def dashboard(request):
         'fixed_deposits': fixed_deposits,
     }
     return render(request, 'chatbot/dashboard.html', context)
-
-# Load the model and tokenizer once
-tokenizer = BertTokenizer.from_pretrained('./banking_nlp_model')
-model = TFAutoModelForSequenceClassification.from_pretrained('./banking_nlp_model')
-
-# Function to predict intent using the fine-tuned model
-def predict_intent_with_model(query):
-    encodings = tokenizer(query, truncation=True, padding='max_length', max_length=32, return_tensors="tf")
-    outputs = model(encodings)
-    logits = outputs.logits
-    predicted_class = tf.argmax(logits, axis=-1).numpy()[0]
-    return predicted_class
-
-# View for handling user query
-def handle_query(request):
-    if request.method == 'POST':
-        query = request.POST.get('query')
-        predicted_intent = predict_intent_with_model(query)
-        # Fallback to fuzzy matching if model classification isn't confident
-        intent, matched_query = get_intent_from_csv(query)
-
-        return JsonResponse({'intent': intent, 'matched_query': matched_query, 'predicted_intent': predicted_intent})
-
-    return render(request, 'chatbot/query_form.html')
 
 # Add a transaction
 @login_required
@@ -142,6 +127,33 @@ def pay_bill(request):
 
     return render(request, 'pay_bill.html')
 
+# Handle User Query
+def handle_user_query(request):
+    if request.method == 'POST':
+        query = request.POST.get('query')
+        intent = predict_intent(query)
+        return JsonResponse({'intent': intent})
+
+    return render(request, 'query_form.html')
+
+# Chatbot Response Based on Query
+def chatbot_response(query):
+    intent = predict_intent(query)
+    responses = {
+        'balance_inquiry': [
+            "Your current balance is $5000.",
+            "Your balance is $3000.",
+            "Your account balance is $1000."
+        ],
+        'transaction_history': [
+            "Here are your recent transactions.",
+            "These are your transactions for the past month.",
+            "You have made the following transactions recently."
+        ],
+        # Add other intents and responses here...
+    }
+    return responses.get(intent, "I'm sorry, I didn't understand your request.")
+
 # Transaction History
 @login_required
 def transaction_history(request):
@@ -162,6 +174,60 @@ def start_chat(request):
 
     messages.info(request, "Please log in to start chatting.")
     return redirect('login')
+
+def get_user_data(request):
+    user = request.user  # Get the logged-in user
+    try:
+        user_profile = UserProfile.objects.get(user=user)  # Fetch user profile
+        data = {
+            'username': user.username,  # Get username
+            'current_balance': user_profile.balance  # Assuming balance is in the UserProfile model
+        }
+        return JsonResponse(data)
+    except UserProfile.DoesNotExist:
+        return JsonResponse({'error': 'User profile not found'}, status=404)
+
+def get_balance(request):
+    user = request.user  # Get the logged-in user
+    try:
+        user_profile = UserProfile.objects.get(user=user)  # Fetch user profile
+        return JsonResponse({'balance': user_profile.balance})  # Return balance
+    except UserProfile.DoesNotExist:
+        return JsonResponse({'error': 'User profile not found'}, status=404)
+
+# Transfer Money Logic
+@login_required
+def transfer_money(request):
+    if request.method == 'POST':
+        form = TransferForm(request.POST)
+
+        if form.is_valid():
+            recipient_username = form.cleaned_data['recipient']
+            amount = form.cleaned_data['amount']
+
+            sender = request.user
+            if sender.balance < amount:
+                messages.error(request, "Insufficient balance.")
+                return redirect('transfer_money')
+
+            try:
+                recipient = CustomUser.objects.get(username=recipient_username)
+            except CustomUser.DoesNotExist:
+                messages.error(request, "Recipient not found.")
+                return redirect('transfer_money')
+
+            sender.balance -= amount
+            recipient.balance += amount
+            sender.save()
+            recipient.save()
+
+            messages.success(request, f"Transferred ₹{amount} to {recipient.username} successfully.")
+            return redirect('dashboard')
+
+    else:
+        form = TransferForm()
+
+    return render(request, 'transfer_money.html', {'form': form})
 
 # Handle User Query (from chatbot form)
 def handle_user_query(request):
@@ -205,9 +271,9 @@ def view_transactions(request):
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=400)
 
-# Balance view
 @login_required
 def balance_view(request):
+    """View to display the user's balance."""
     user = request.user
     user_profile = UserProfile.objects.filter(user=user).first()
 
@@ -217,6 +283,77 @@ def balance_view(request):
         balance = user_profile.current_balance
 
     return render(request, 'chatbot/balance.html', {'balance': balance})
+def user_logout(request):
+    # Logout the user
+    logout(request)
+    # Redirect to the home page after logging out
+    return redirect('home')  # Assumes 'home' is your URL name for home.html
+
+
+@login_required
+def dashboard_view(request):
+    user = request.user  # The currently logged-in user
+
+    # Fetch the last 5 transactions for the logged-in user
+    transactions = Transaction.objects.filter(user=user).order_by('-date')[:5]
+
+    # Fetch loans for the logged-in user
+    loans = Loan.objects.filter(user=user)
+
+    # Fetch fixed deposits for the logged-in user
+    fixed_deposits = FixedDeposit.objects.filter(user=user)
+
+    # Calculate current balance (example, based on transactions)
+    balance = sum(transaction.amount for transaction in transactions)
+
+    # Pass the data to the template
+    context = {
+        'transactions': transactions,
+        'loans': loans,
+        'fixed_deposits': fixed_deposits,
+        'current_balance': balance,
+    }
+
+    return render(request, 'dashboard.html', context)
+
+# Balance view
+@login_required
+def get_balance(request):
+    user = request.user
+    balance = Balance.objects.get(user=user)
+    return JsonResponse({"balance": str(balance.balance)})
+
+# Transaction view (Debit/Credit)
+@login_required
+def create_transaction(request):
+    if request.method == "POST":
+        data = request.POST
+        user = request.user
+        transaction_type = data.get('transaction_type')
+        amount = Decimal(data.get('amount'))
+
+        # Check if user has sufficient balance for debit transaction
+        if transaction_type == 'debit':
+            balance = Balance.objects.get(user=user)
+            if balance.balance < amount:
+                return JsonResponse({"error": "Insufficient balance"}, status=400)
+
+        # Create transaction
+        transaction = Transaction.objects.create(
+            user=user,
+            transaction_type=transaction_type,
+            amount=amount
+        )
+
+        # Update balance
+        balance, created = Balance.objects.get_or_create(user=user)
+        if transaction_type == 'debit':
+            balance.balance -= amount
+        else:
+            balance.balance += amount
+        balance.save()
+
+        return JsonResponse({"message": "Transaction successful", "new_balance": str(balance.balance)})
 
 # CIBIL score view (Store and retrieve score)
 @login_required

@@ -58,3 +58,6 @@ def predict_intent(query):
 
     # Map the predicted class index to the corresponding intent label
     return intent_mapping[predicted_class_idx]
+
+def  fetch_user_data():
+    pass

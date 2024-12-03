@@ -137,7 +137,7 @@ class CustomUser(AbstractUser):
 
 class CIBIL(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
-    score = models.DecimalField(max_digits=3, decimal_places=0, default=Decimal('0.00'))
+    score = models.DecimalField(max_digits=3, decimal_places=0, default='0')
 
     def __str__(self):
         return f"{self.user.username}'s CIBIL Score"
