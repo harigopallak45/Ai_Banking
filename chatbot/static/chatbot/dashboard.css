@@ -2,160 +2,181 @@
 * {
     margin: 0;
     padding: 0;
-    box-sizing: border-box;
+    box-sizing: border-box; /* Include padding and border in element's dimensions */
 }
 
 /* General Styles */
 body {
     font-family: 'Roboto', Arial, sans-serif;
+    background-color: #f4f4f9;
     margin: 0;
-    min-height: 100vh;
+    padding: 0;
     display: flex;
     justify-content: center;
     align-items: center;
-    background: linear-gradient(135deg, #6a11cb, #2575fc);
-    background-size: 200% 200%;
-    animation: gradientAnimation 5s ease infinite;
+    min-height: 100vh;
 }
 
-/* Keyframes for gradient animation */
-@keyframes gradientAnimation {
-    0% {
-        background-position: 0% 50%;
-    }
-    50% {
-        background-position: 100% 50%;
-    }
-    100% {
-        background-position: 0% 50%;
-    }
-}
-
-/* Balance colors */
-.zero-balance {
-    color: red;
-}
-
-.positive-balance {
-    color: blue;
-}
-
-.high-balance {
-    color: green;
-}
-
-/* Container */
 .container {
     width: 90%;
     max-width: 1200px;
-    padding: 30px;
+    margin: auto;
+    padding: 20px;
     background: #ffffff;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
     border-radius: 10px;
 }
 
 /* Typography */
-h1, h2, h5 {
+h1 {
+    font-size: 2rem;
+    color: #333;
+    text-align: center;
+    margin-bottom: 20px;
+    font-weight: 600;
+}
+
+h3 {
+    font-size: 1.5rem;
+    margin-top: 20px;
+    color: #333;
     text-align: center;
 }
 
-h2 {
-    font-size: 2rem;
-    color: #4a4a4a;
-    margin-bottom: 20px;
-}
-
-h5 {
-    font-size: 1.25rem;
-    color: #007bff;
+/* Dashboard Styling */
+.card {
     margin-bottom: 15px;
 }
 
-.current-balance {
-    font-size: 1.5rem;
-    font-weight: bold;
-    color: #28a745;
-}
-
-/* Card */
-.card {
-    margin-bottom: 20px;
-    padding: 20px;
-    background: #f8f9fa;
-    border-radius: 8px;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
-}
-
 .card-body {
-    padding: 15px;
+    padding: 20px;
 }
 
-/* Buttons */
-.btn-outline-primary {
-    width: 22%;
+.current-balance {
+    font-size: 2.5rem;
+    font-weight: bold;
+    color: #007bff;
     text-align: center;
-    font-size: 0.9rem;
-    border-radius: 5px;
-    border: 2px solid #007bff;
+}
+
+/* Button Styling */
+.btn-outline-primary {
+    display: flex;
+    flex-direction: column; /* Stack icon and text */
+    align-items: center; /* Center align icon and text */
+    justify-content: center; /* Center the contents */
+    width: 90px; /* Fixed width for uniformity */
+    height: 90px; /* Fixed height for uniformity */
+    text-align: center; /* Center text alignment */
+    font-size: 9px; /* Adjust font size */
+    border-radius: 8px; /* Slightly rounded corners */
+    border: 1px solid #007bff;
     color: #007bff;
     background-color: #ffffff;
-    margin: 10px;
-    transition: transform 0.3s, background-color 0.3s;
+    transition: transform 0.3s, background-color 0.3s; /* Smooth hover effect */
+    margin: 5px; /* Even spacing between buttons */
 }
 
+/* Icon Styling */
+.btn-outline-primary i {
+    font-size: 30px; /* Icon size */
+    margin-bottom: 5px; /* Space between icon and text */
+}
+
+/* Hover Effects */
 .btn-outline-primary:hover {
-    background-color: #e7f1ff;
-    transform: scale(1.1);
-    color: #0056b3;
+    background-color: #e7f1ff; /* Light blue background on hover */
+    transform: scale(1.1); /* Slight zoom on hover */
+    color: #0056b3; /* Change text/icon color */
 }
 
-/* Chatbox */
+.btn-outline-primary:active {
+    background-color: #d0e7ff;
+    transform: scale(1); /* Reset zoom when active */
+}
+
+/* Logout Button */
+.btn-logout {
+    margin-top: 20px;
+    padding: 12px 20px;
+    font-size: 1rem;
+    background-color: #dc3545; /* Red background for logout */
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.3s, transform 0.2s;
+    display: block;
+    margin: 0 auto;
+}
+
+.btn-logout:hover {
+    background-color: #c82333; /* Darker red on hover */
+    transform: scale(1.05);
+}
+
+/* Chatbox Styles */
 .chat-dialog {
     position: fixed;
-    bottom: 20px;
-    right: 20px;
+    bottom: 10px;
+    right: 10px;
     width: 300px;
     height: 400px;
     background-color: white;
     border: 1px solid #ccc;
     border-radius: 8px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    display: none;
+    box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
+    z-index: 1000;
+    display: flex;
     flex-direction: column;
     overflow: hidden;
-    z-index: 1000;
+    resize: both; /* Enable resizing */
+    min-width: 250px; /* Minimum width */
+    min-height: 250px; /* Minimum height */
 }
 
+/* Chat Dialog Header */
 .chat-dialog-header {
-    background: linear-gradient(135deg, #007bff, #0056b3);
+    background-color: #007bff;
     color: white;
     padding: 10px;
-    font-size: 1rem;
+    font-size: 16px;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    border-bottom: 1px solid #ccc;
 }
 
+/* Chat Dialog Body */
 .chat-dialog-body {
     flex: 1;
-    padding: 15px;
-    overflow-y: auto;
-    font-size: 0.9rem;
+    overflow-y: auto; /* Enable scrolling if the content overflows */
+    padding: 10px;
+    font-size: 14px;
+    display: flex;
+    flex-direction: column-reverse; /* Reverse the order of chat messages */
 }
 
+/* Chat Dialog Footer */
 .chat-dialog-footer {
     display: flex;
     justify-content: space-between;
     padding: 10px;
     background-color: #f8f9fa;
+    border-top: 1px solid #ccc;
+    position: sticky;
+    bottom: 0;
 }
 
+/* Textarea Styles */
 textarea {
-    flex: 1;
+    resize: none; /* Disable resizing on textarea */
+    width: 100%;
     padding: 10px;
     border: 1px solid #ccc;
-    border-radius: 5px;
-    resize: none;
+    border-radius: 8px;
+    box-sizing: border-box;
+    font-size: 14px;
 }
 
 textarea:focus {
@@ -163,45 +184,19 @@ textarea:focus {
     border-color: #007bff;
 }
 
+/* Button Styles */
 button {
-    padding: 10px 20px;
-    font-size: 1rem;
-    border-radius: 5px;
+    margin-top: 10px;
+    padding: 10px;
+    font-size: 0.875rem;
+    color: #ffffff;
+    background-color: #007bff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
     transition: background-color 0.3s, transform 0.2s;
 }
 
 button:hover {
     background-color: #0056b3;
-    transform: scale(1.05);
-    color: white;
-}
-
-/* Media Queries */
-@media (max-width: 768px) {
-    .btn-outline-primary {
-        width: 45%;
-        height: auto;
-        margin: 5px;
-    }
-
-    .chat-dialog {
-        width: 90%;
-        height: 300px;
-        bottom: 10px;
-        right: 10px;
-    }
-}
-
-@media (max-width: 480px) {
-    .btn-outline-primary {
-        width: 100%;
-        font-size: 0.8rem;
-    }
-
-    .chat-dialog {
-        width: 95%;
-        height: 250px;
-        bottom: 0;
-        right: 0;
-    }
 }

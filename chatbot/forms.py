@@ -1,7 +1,7 @@
 # chatbot/forms.py
 from django import forms
 from django.contrib.auth.models import User
-from .models import Transaction, CustomUser
+from .models import Transaction
 
 
 class RegistrationForm(forms.ModelForm):
@@ -35,12 +35,6 @@ class TransferForm(forms.Form):
         cleaned_data = super().clean()
         recipient = cleaned_data.get("recipient")
         amount = cleaned_data.get("amount")
-
-        # Validate if recipient exists
-        try:
-            recipient_user = CustomUser.objects.get(username=recipient)
-        except CustomUser.DoesNotExist:
-            raise forms.ValidationError("Recipient not found.")
 
         # Additional validation can be added for the amount if needed
 

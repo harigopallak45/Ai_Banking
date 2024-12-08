@@ -1,21 +1,23 @@
 from django.contrib import admin
-from .models import UserProfile, Transaction, FrequentTransfer, Loan, FixedDeposit, FundTransfer, BillPayment, CustomUser
+from django.contrib.auth.models import User  # Using the default User model
+from .models import (
+    UserProfile, Transaction, FrequentTrans, Loan, FixedDeposit,
+    FundTransfer, BillPayment, Balance, CIBIL
+)
 
 # Custom UserProfile Admin
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'phone_number', 'address', 'current_balance')
+    list_display = ('user', 'phone_number', 'address')
     search_fields = ('user__username', 'phone_number')
     list_filter = ('user',)
     ordering = ('user',)
-    readonly_fields = ('user',)  # Prevent editing of the user field
     fieldsets = (
         (None, {
-            'fields': ('user', 'phone_number', 'address', 'current_balance')
+            'fields': ('user', 'phone_number', 'address')
         }),
     )
 
 admin.site.register(UserProfile, UserProfileAdmin)
-
 
 # Custom Transaction Admin
 class TransactionAdmin(admin.ModelAdmin):
@@ -23,7 +25,6 @@ class TransactionAdmin(admin.ModelAdmin):
     search_fields = ('user__username', 'description')
     list_filter = ('date', 'user')
     ordering = ('-date',)
-    readonly_fields = ('user', 'amount', 'description', 'date')  # Fields to be displayed as readonly
     fieldsets = (
         (None, {
             'fields': ('user', 'amount', 'description', 'date')
@@ -32,22 +33,19 @@ class TransactionAdmin(admin.ModelAdmin):
 
 admin.site.register(Transaction, TransactionAdmin)
 
-
-# Custom FrequentTransfer Admin
-class FrequentTransferAdmin(admin.ModelAdmin):
-    list_display = ('user', 'recipient_name', 'amount')
-    search_fields = ('user__username', 'recipient_name')
-    list_filter = ('user',)
-    ordering = ('user',)
-    readonly_fields = ('user', 'recipient_name', 'amount')  # Marking the fields as readonly
+# Custom FrequentTrans Admin
+class FrequentTransAdmin(admin.ModelAdmin):
+    list_display = ('sender', 'receiver', 'transfers')
+    search_fields = ('sender__username', 'receiver__username')
+    list_filter = ('sender', 'receiver')
+    ordering = ('-transfers',)
     fieldsets = (
         (None, {
-            'fields': ('user', 'recipient_name', 'amount')
+            'fields': ('sender', 'receiver', 'amount', 'transfers')
         }),
     )
 
-admin.site.register(FrequentTransfer, FrequentTransferAdmin)
-
+admin.site.register(FrequentTrans, FrequentTransAdmin)
 
 # Custom Loan Admin
 class LoanAdmin(admin.ModelAdmin):
@@ -55,7 +53,6 @@ class LoanAdmin(admin.ModelAdmin):
     search_fields = ('user__username', 'loan_type')
     list_filter = ('loan_type', 'user')
     ordering = ('-loan_date',)
-    readonly_fields = ('user', 'loan_type', 'amount', 'loan_date')
     fieldsets = (
         (None, {
             'fields': ('user', 'loan_type', 'amount', 'loan_date')
@@ -64,14 +61,12 @@ class LoanAdmin(admin.ModelAdmin):
 
 admin.site.register(Loan, LoanAdmin)
 
-
 # Custom FixedDeposit Admin
 class FixedDepositAdmin(admin.ModelAdmin):
     list_display = ('user', 'amount', 'duration')
     search_fields = ('user__username', 'duration')
     list_filter = ('duration',)
     ordering = ('user',)
-    readonly_fields = ('user', 'amount', 'duration')
     fieldsets = (
         (None, {
             'fields': ('user', 'amount', 'duration')
@@ -79,7 +74,6 @@ class FixedDepositAdmin(admin.ModelAdmin):
     )
 
 admin.site.register(FixedDeposit, FixedDepositAdmin)
-
 
 # Custom FundTransfer Admin
 class FundTransferAdmin(admin.ModelAdmin):
@@ -90,7 +84,6 @@ class FundTransferAdmin(admin.ModelAdmin):
 
 admin.site.register(FundTransfer, FundTransferAdmin)
 
-
 # Custom BillPayment Admin
 class BillPaymentAdmin(admin.ModelAdmin):
     list_display = ('user', 'bill_type', 'amount', 'payment_date', 'paid')
@@ -100,14 +93,12 @@ class BillPaymentAdmin(admin.ModelAdmin):
 
 admin.site.register(BillPayment, BillPaymentAdmin)
 
-
-# Custom User Admin
+# Custom User Admin (Using the default User model)
 class CustomUserAdmin(admin.ModelAdmin):
     list_display = ('username', 'email', 'first_name', 'last_name', 'is_active', 'is_staff')
     search_fields = ('username', 'email', 'first_name', 'last_name')
     list_filter = ('is_active', 'is_staff', 'date_joined')
     ordering = ('-date_joined',)
-    readonly_fields = ('last_login', 'date_joined')
     fieldsets = (
         (None, {
             'fields': ('username', 'first_name', 'last_name', 'email', 'password')
@@ -120,4 +111,34 @@ class CustomUserAdmin(admin.ModelAdmin):
         }),
     )
 
-admin.site.register(CustomUser, CustomUserAdmin)
+# Re-register the default User model (the 'auth' app should handle it)
+admin.site.unregister(User)  # Unregister the default User model if necessary
+# admin.site.register(User, CustomUserAdmin)  # Register the default User model
+
+# Custom Balance Admin
+class BalanceAdmin(admin.ModelAdmin):
+    list_display = ('user', 'amount')  # Changed 'balance' to 'amount' assuming it's the actual field name
+    search_fields = ('user__username',)
+    list_filter = ('user',)
+    ordering = ('user',)
+    fieldsets = (
+        (None, {
+            'fields': ('user', 'amount')  # Changed 'balance' to 'amount'
+        }),
+    )
+
+admin.site.register(Balance, BalanceAdmin)
+
+# Custom CIBIL Admin
+class CIBILAdmin(admin.ModelAdmin):
+    list_display = ('user', 'score')
+    search_fields = ('user__username',)
+    list_filter = ('score',)
+    ordering = ('-score',)
+    fieldsets = (
+        (None, {
+            'fields': ('user', 'score')
+        }),
+    )
+
+admin.site.register(CIBIL, CIBILAdmin)

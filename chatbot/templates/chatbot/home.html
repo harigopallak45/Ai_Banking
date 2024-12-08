@@ -32,13 +32,26 @@
     <!-- Main Section -->
     <main class="py-5">
         <div class="container">
-            <section class="text-center bg-white text-dark p-4 rounded shadow">
-                <h2 class="mb-3">How Can I Help You Today?</h2>
-                <p class="mb-4">
-                    With our banking bot, you can check your balance, transfer funds, view your transaction history, and much more!
-                </p>
-                <button class="btn btn-primary btn-lg" onclick="window.location.href='{% url 'start_chat' %}'">Start Chat</button>
-            </section>
+                <section class="text-center bg-white text-dark p-4 rounded shadow">
+                    <h2 class="mb-3">How Can I Help You Today?</h2>
+                    <p class="mb-4">
+                        With our banking bot, you can check your balance, transfer funds, view your transaction history, and much more! <br>  Please log in to start using the chat.
+
+                    </p>
+                    {% if user.is_authenticated %}
+                        <!-- Enabled button for logged-in users -->
+                        <button class="btn btn-primary btn-lg" onclick="window.location.href='{% url 'start_chat' %}'">Start Chat</button>
+                    {% else %}
+                        <!-- Disabled button for non-logged-in users -->
+                        <div class="position-relative d-inline-block">
+                            <button class="btn btn-primary btn-lg" disabled>Start Chat</button>
+                            <p class="text-danger mt-3 position-absolute start-50 translate-middle-x d-none hover-message">
+                                Please log in to start using the chat.
+                            </p>
+                        </div>
+                    {% endif %}
+                </section>
+
         </div>
     </main>
 

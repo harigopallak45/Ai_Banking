@@ -11,3 +11,4 @@ accelerate
 transformers[torch]
 tensorflow
 keras
+qrcode[pil]

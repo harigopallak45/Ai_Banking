@@ -138,3 +138,7 @@ footer {
         padding: 8px 15px;
     }
 }
+/* Show message only on hover */
+.text-danger:hover .hover-message {
+display: block;
+}
