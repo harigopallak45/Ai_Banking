@@ -24,36 +24,51 @@ def index(request):
 # User Registration
 def register(request):
     if request.method == 'POST':
-        form = RegistrationForm(request.POST)
-        if form.is_valid():
-            user = form.save(commit=False)
-            user.set_password(form.cleaned_data['password'])
-            user.save()
+        name = request.POST['name']
+        mobile_number = request.POST['mobile_number']
+        password = request.POST['password']
 
-            if not UserProfile.objects.filter(user=user).exists():
-                UserProfile.objects.create(user=user)
-                messages.success(request, "Account created successfully! Please login.")
-                return redirect('login')
-            else:
-                messages.error(request, "A profile for this user already exists. Please login.")
-                return redirect('login')
-    else:
-        form = RegistrationForm()
+        # Check if mobile number exists
+        if User.objects.filter(mobile_number=mobile_number).exists():
+            messages.error(request, 'Mobile number already registered.')
+            return redirect('register')
 
-    return render(request, 'chatbot/register.html', {'form': form})
+        # Hash the password
+        hashed_password = hashlib.sha256(password.encode()).hexdigest()
+
+        # Generate UPI ID
+        upi_id = f"{mobile_number}@bankapp"
+
+        # Create user
+        user = User(name=name, mobile_number=mobile_number, password=hashed_password, upi_id=upi_id, balance=0.0)
+        user.save()
+
+        messages.success(request, f'Registration successful! Your UPI ID is {upi_id}')
+        return redirect('login')
+
+    return render(request, 'register.html')
+
 
 
 # User Login
 def user_login(request):
     if request.method == 'POST':
-        username = request.POST['username']
+        mobile_number = request.POST['mobile_number']
         password = request.POST['password']
-        user = authenticate(request, username=username, password=password)
-        if user is not None:
+
+        # Check if the mobile number exists
+        try:
+            user = User.objects.get(mobile_number=mobile_number)
+        except User.DoesNotExist:
+            messages.error(request, "Invalid mobile number. Please try again.")
+            return redirect('login')
+
+        # Authenticate user by comparing password (ensure hashed password checking)
+        if user.check_password(password):
             login(request, user)
             return redirect('dashboard')
         else:
-            messages.error(request, "Invalid credentials. Please try again.")
+            messages.error(request, "Invalid password. Please try again.")
             return redirect('login')
 
     return render(request, 'chatbot/login.html')
@@ -179,51 +194,51 @@ def chatbot_response(query, user_name, user_balance):
     return responses.get(intent, f"Hi {user_name}, I didn't quite understand that. Could you rephrase?")
 
 
-# Transfer Money Logic (Updated with validation)
 @login_required
 def transfer_money(request):
     if request.method == 'POST':
-        form = TransferForm(request.POST)
+        recipient = request.POST.get('recipient') or request.POST.get('mobile_number')
+        amount = float(request.POST.get('amount'))
 
-        if form.is_valid():
-            recipient_username = form.cleaned_data['recipient']
-            amount = form.cleaned_data['amount']
-
-            sender = request.user
-            try:
-                sender_profile = Profile.objects.get(user=sender)
-            except Profile.DoesNotExist:
-                messages.error(request, "Sender profile not found.")
-                return redirect('transfer_money')
-
-            if sender_profile.balance < amount:
-                messages.error(request, "Insufficient balance.")
-                return redirect('transfer_money')
-
-            try:
-                recipient = User.objects.get(username=recipient_username)
-                recipient_profile = Profile.objects.get(user=recipient)
-            except (User.DoesNotExist, Profile.DoesNotExist):
-                messages.error(request, "Recipient not found.")
-                return redirect('transfer_money')
-
-            # Update balances of sender and recipient
-            sender_profile.balance -= amount
-            recipient_profile.balance += amount
-            sender_profile.save()
-            recipient_profile.save()
-
-            # Create FundTransfer record
-            FundTransfer.objects.create(sender=sender, receiver=recipient, amount=amount)
-
-            messages.success(request, f"Transferred ₹{amount} to {recipient.username} successfully.")
+        # Validate the amount
+        if amount <= 0:
+            messages.error(request, "Amount must be positive.")
             return redirect('dashboard')
 
-    else:
-        form = TransferForm()
+        if recipient == request.user.username:
+            messages.error(request, "You cannot transfer funds to yourself.")
+            return redirect('dashboard')
 
-    return render(request, 'transfer_money.html', {'form': form})
+        sender = request.user
+        try:
+            sender_profile = UserProfile.objects.select_for_update().get(user=sender)
+        except UserProfile.DoesNotExist:
+            messages.error(request, "Sender profile not found.")
+            return redirect('dashboard')
 
+        if sender_profile.current_balance < amount:
+            messages.error(request, "Insufficient balance.")
+            return redirect('dashboard')
+
+        try:
+            recipient_user = User.objects.get(username=recipient)
+            recipient_profile, created = UserProfile.objects.get_or_create(user=recipient_user)
+        except User.DoesNotExist:
+            messages.error(request, "Recipient not found.")
+            return redirect('dashboard')
+
+        # Proceed with the transfer
+        sender_profile.current_balance -= amount
+        recipient_profile.current_balance += amount
+        sender_profile.save()
+        recipient_profile.save()
+
+        FundTransfer.objects.create(sender=sender, receiver=recipient_user, amount=amount)
+
+        messages.success(request, f"Transferred ₹{amount} to {recipient} successfully.")
+        return redirect('dashboard')
+
+    return render(request, 'chatbot/dashboard.html')
 
 # View Transactions (with permissions)
 @permission_required('banking_bot.can_view_transactions', raise_exception=True)
@@ -317,14 +332,19 @@ def dashboard_view(request):
 
 def create_transaction():
     return None
+
 @login_required
 def get_user_data(request):
     user = request.user
-    user_profile = UserProfile.objects.get(user=user)
+    try:
+        user_profile = UserProfile.objects.get(user=user)
+        current_balance = user_profile.current_balance
+    except UserProfile.DoesNotExist:
+        current_balance = 0  # Default value if no profile exists
 
     data = {
         'username': user.username,
-        'current_balance': user_profile.current_balance if user_profile else 0
+        'current_balance': current_balance
     }
 
     return JsonResponse(data)

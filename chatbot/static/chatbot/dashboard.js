@@ -1,10 +1,10 @@
-// Toggle chat window visibility
+// 🔥 Toggle chat window visibility
 function toggleChat() {
     const chatDialog = document.getElementById('chatDialog');
     chatDialog.style.display = chatDialog.style.display === 'none' || chatDialog.style.display === '' ? 'block' : 'none';
 }
 
-// Send message and get chatbot response
+// 🚀 Send message and get chatbot response
 function sendMessage() {
     const chatInput = document.getElementById('chatInput');
     const chatMessages = document.querySelector('.chat-dialog-body');
@@ -12,251 +12,149 @@ function sendMessage() {
 
     if (userMessage !== "") {
         // Add user's message to the chatbox
-        const userMessageElement = document.createElement('p');
-        userMessageElement.textContent = `You: ${userMessage}`;
-        chatMessages.appendChild(userMessageElement);
+        addMessageToChat('You', userMessage);
 
-        // Fetch user data from Django backend
-        fetch('/get_user_data/', {
-            method: 'GET',
-            headers: {
-                "Content-Type": "application/json",
-                "X-CSRFToken": getCSRFToken(), // CSRF protection
+        // 🔍 Check if message contains a transfer request
+        if (isTransferRequest(userMessage)) {
+            const { amount, recipient } = extractTransferDetails(userMessage);
+
+            if (amount && recipient) {
+                handleTransferFromChat(amount, recipient);
+            } else {
+                displayBotMessage('Bot: Invalid transfer command. Please use the format "Transfer [amount] to [recipient]"');
             }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.error) {
-                console.error('Error fetching user data:', data.error);
-                displayBotMessage("Bot: Unable to fetch user data. Please try again later.");
-                chatInput.value = ''; // Clear the input field
-                return;
-            }
+        } else {
+            // Handle normal chatbot messages
+            fetch('/get_user_data/', { method: 'GET', headers: getHeaders() })
+            .then(handleResponse)
+            .then(data => {
+                const userName = data.username;
+                const userBalance = data.current_balance;
 
-            const userName = data.username;
-            const userBalance = data.current_balance;
-
-            // Send user input to the Django backend for chatbot response
-            fetch('/get_chatbot_response/', {
-                method: 'POST',
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": getCSRFToken(), // CSRF protection
-                },
-                body: JSON.stringify({ userMessage, userBalance }) // Send message and balance
+                return fetch('/get_chatbot_response/', {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify({ userMessage, userBalance })
+                });
             })
-            .then(response => response.json())
+            .then(handleResponse)
             .then(data => {
                 if (data.response) {
-                    console.log('Bot Response:', data.response); // Debug log to check if response is valid
-                    // Add chatbot response to the chatbox
-                    const botMessage = document.createElement('p');
-                    botMessage.textContent = `Chatbot: ${data.response}`;
-                    chatMessages.appendChild(botMessage);
-
-                    // Scroll to the bottom of the chat
-                    chatMessages.scrollTop = chatMessages.scrollHeight;
+                    addMessageToChat('Chatbot', data.response);
                 } else {
-                    console.error('Error fetching chatbot response');
                     displayBotMessage("Bot: Unable to process your request. Please try again.");
                 }
             })
-            .catch(error => {
-                console.error('Error fetching chatbot response:', error);
-                displayBotMessage("Bot: There was an error processing your message. Please try again later.");
-            });
-
-            // Clear the input field after message is sent
-            chatInput.value = '';
-        })
-        .catch(error => {
-            console.error('Error fetching user data:', error);
-            displayBotMessage("Bot: Unable to fetch user data. Please try again later.");
-            chatInput.value = ''; // Clear the input field
-        });
+            .catch(handleError)
+            .finally(() => chatInput.value = '');
+        }
     }
 }
 
-// Display bot message in the chat window
-function displayBotMessage(message) {
-    const chatMessages = document.querySelector('.chat-dialog-body');
-    const botMessage = document.createElement('p');
-    botMessage.textContent = message;
-    chatMessages.appendChild(botMessage);
-
-    // Scroll to the bottom of the chat
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+// 🔍 Check if the message is a transfer request
+function isTransferRequest(message) {
+    const transferPatterns = [
+        /transfer (\d+)\s*(?:to|for)\s*(\w+)/i, // Example: Transfer 500 to John
+        /send (\d+)\s*(?:to|for)\s*(\w+)/i,     // Example: Send 100 to Alice
+        /pay (\d+)\s*(?:to|for)\s*(\w+)/i       // Example: Pay 300 to Bob
+    ];
+    return transferPatterns.some(pattern => pattern.test(message));
 }
 
-// Enable "Enter" key to send message
+// 🔍 Extract transfer details from the message (amount and recipient)
+function extractTransferDetails(message) {
+    const transferPatterns = [
+        /transfer (\d+)\s*(?:to|for)\s*(\w+)/i,
+        /send (\d+)\s*(?:to|for)\s*(\w+)/i,
+        /pay (\d+)\s*(?:to|for)\s*(\w+)/i
+    ];
+    for (let pattern of transferPatterns) {
+        const match = message.match(pattern);
+        if (match) {
+            const amount = parseInt(match[1], 10);
+            const recipient = match[2];
+            return { amount, recipient };
+        }
+    }
+    return {};
+}
+
+// 💸 Handle transfer logic for chat-based requests
+function handleTransferFromChat(amount, recipient) {
+    displayBotMessage(`Bot: Initiating transfer of ₹${amount} to ${recipient}...`);
+
+    fetch('/transfer_payment/', {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+            receiver_secret_number: recipient,
+            amount: amount
+        })
+    })
+    .then(handleResponse)
+    .then(data => {
+        if (data.status === 'success') {
+            displayBotMessage(`Bot: Transfer of ₹${amount} to ${recipient} was successful!`);
+        } else {
+            displayBotMessage(`Bot: ${data.message}`);
+        }
+    })
+    .catch(handleError);
+}
+
+// 🧑‍💻 Display user or bot message in the chat
+function addMessageToChat(sender, message) {
+    const chatMessages = document.querySelector('.chat-dialog-body');
+    const messageElement = document.createElement('p');
+    messageElement.textContent = `${sender}: ${message}`;
+    chatMessages.appendChild(messageElement);
+    chatMessages.scrollTop = chatMessages.scrollHeight; // Scroll to bottom
+}
+
+// 🔐 Get CSRF token
+function getCSRFToken() {
+    return document.querySelector('[name=csrfmiddlewaretoken]').value;
+}
+
+// 📦 Get headers for fetch requests
+function getHeaders() {
+    return {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCSRFToken()
+    };
+}
+
+// ✅ Handle response and convert to JSON
+function handleResponse(response) {
+    if (!response.ok) throw new Error('Network response was not ok');
+    return response.json();
+}
+
+// ⚠️ Display error messages
+function handleError(error) {
+    console.error('Error:', error);
+    displayBotMessage('Bot: There was an error processing your message. Please try again later.');
+}
+
+// 💬 Display bot message
+function displayBotMessage(message) {
+    addMessageToChat('Bot', message);
+}
+
+// 📲 Handle "Enter" key to send message
 document.getElementById('chatInput').addEventListener('keydown', function(event) {
     if (event.key === 'Enter' && !event.shiftKey) {
-        event.preventDefault(); // Prevent newline on Enter
+        event.preventDefault();
         sendMessage();
     }
 });
 
-// Dynamically adjust textarea height
+// 📏 Dynamically adjust textarea height
 document.getElementById('chatInput').addEventListener('input', function() {
-    const sendButton = document.getElementById('sendButton');
-    sendButton.disabled = !this.value.trim();
     adjustTextareaHeight(this);
 });
 
 function adjustTextareaHeight(element) {
     element.style.height = 'auto';
-    element.style.height = (element.scrollHeight) + 'px';
-}
-
-// Get CSRF token
-function getCSRFToken() {
-    return document.querySelector('[name=csrfmiddlewaretoken]').value;
-}
-
-// Handle QR Code Scanning
-function scanQRCode() {
-    // You can use a QR code scanning library like `jsQR` or implement camera access to scan QR codes
-    // After scanning, you will receive the secret number from the QR
-}
-
-// Handle Payment Form Submission
-function handlePayment() {
-    const secretNumber = document.getElementById('receiverSecretNumber').value;
-    const amount = document.getElementById('amount').value;
-
-    fetch('/transfer_payment/', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-            receiver_secret_number: secretNumber,
-            amount: amount,
-        }),
-    })
-    .then(response => response.json())
-    .then(data => {
-        alert(data.message);
-        if (data.status === 'success') {
-            window.location.reload(); // Reload to update balance
-        }
-    })
-    .catch(error => console.error('Error:', error));
-}
-
-// Add event listeners for transaction buttons
-document.querySelectorAll('.action-btn').forEach(button => {
-    button.addEventListener('click', function () {
-        const formType = button.getAttribute('data-form-type');
-        showForm(formType);
-    });
-});
-
-function showForm(formType) {
-    const formContainer = document.getElementById('dynamicForm');
-    formContainer.innerHTML = ''; // Clear previous form content
-
-    // Display form based on the type of transaction
-    switch (formType) {
-        case 'qr':
-            formContainer.innerHTML = getQRForm();
-            break;
-        case 'contacts':
-            formContainer.innerHTML = getContactsForm();
-            break;
-        case 'number':
-            formContainer.innerHTML = getNumberForm();
-            break;
-        case 'bank':
-            formContainer.innerHTML = getBankForm();
-            break;
-        case 'self':
-            formContainer.innerHTML = getSelfForm();
-            break;
-        case 'bill':
-            formContainer.innerHTML = getBillForm();
-            break;
-        case 'recharge':
-            formContainer.innerHTML = getRechargeForm();
-            break;
-        case 'google':
-            formContainer.innerHTML = getGoogleForm();
-            break;
-        case 'tv':
-            formContainer.innerHTML = getTVForm();
-            break;
-        case 'tax':
-            formContainer.innerHTML = getTaxForm();
-            break;
-        case 'donation':
-            formContainer.innerHTML = getDonationForm();
-            break;
-        case 'others':
-            formContainer.innerHTML = getOtherPaymentsForm();
-            break;
-        default:
-            formContainer.innerHTML = '<p>Unknown transaction type</p>';
-            break;
-    }
-
-    // Add form submission handler
-    formContainer.querySelector('form').addEventListener('submit', handleTransaction);
-}
-
-// Example Form Functions (implement these based on your requirements)
-
-function getQRForm() {
-    return `
-        <form id="qrForm">
-            <label for="qrReceiver">Receiver (QR Code):</label>
-            <input type="text" id="qrReceiver" class="form-control" required>
-            <label for="qrAmount">Amount:</label>
-            <input type="number" id="qrAmount" class="form-control" required>
-            <button type="submit" class="btn btn-primary">Pay</button>
-        </form>
-    `;
-}
-
-function getContactsForm() {
-    return `
-        <form id="contactsForm">
-            <label for="contactName">Recipient:</label>
-            <input type="text" id="contactName" class="form-control" required>
-            <label for="contactAmount">Amount:</label>
-            <input type="number" id="contactAmount" class="form-control" required>
-            <button type="submit" class="btn btn-primary">Pay</button>
-        </form>
-    `;
-}
-
-// Add other form functions like getNumberForm(), getBankForm(), etc.
-
-// Handle form submission for all transaction forms
-function handleTransaction(event) {
-    event.preventDefault();
-    const form = event.target;
-    const data = new FormData(form);
-
-    // You can handle each transaction form here as required
-    const formData = {};
-    data.forEach((value, key) => {
-        formData[key] = value;
-    });
-
-    // Process payment request
-    fetch('/process_transaction/', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData),
-    })
-    .then(response => response.json())
-    .then(data => {
-        alert(data.message);
-        if (data.status === 'success') {
-            window.location.reload(); // Reload to update balance
-        }
-    })
-    .catch(error => console.error('Error:', error));
+    element.style.height = `${element.scrollHeight}px`;
 }

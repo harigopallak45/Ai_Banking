@@ -10,11 +10,12 @@ import string
 # Get the custom user model
 User = get_user_model()
 
-# UserProfile model to extend user information
+# UserProfile model to include UPI information
 class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     phone_number = models.CharField(max_length=15, blank=True, null=True)
     address = models.TextField(blank=True, null=True)
+    upi_id = models.CharField(max_length=255, blank=True, null=True)  # New field for UPI ID
 
     def __str__(self) -> str:
         return self.user.username
@@ -125,9 +126,20 @@ class CIBIL(models.Model):
         return f"{self.user.username}'s CIBIL Score"
 
     def update_cibil(self):
-        # Logic to update CIBIL score based on transaction history, loan repayment, etc.
-        if self.user.loans.filter(repaid=True).count() > 0:
-            self.score += 10  # Example: Increase CIBIL score on successful loan repayment
+        # Increase CIBIL score for successful loan repayment
+        successful_loans = self.user.loans.filter(repaid=True).count()
+        self.score += successful_loans * 10
+
+        # Penalize the score for unpaid bills
+        unpaid_bills = self.user.billpayment_set.filter(paid=False).count()
+        self.score -= unpaid_bills * 5
+
+        # Reward for consistent deposits
+        deposits = self.user.transactions.filter(transaction_type='deposit').count()
+        self.score += deposits * 2
+
+        # Prevent the score from exceeding limits
+        self.score = max(300, min(900, self.score))
         self.save()
 
 # Signal to create a UserProfile and Balance instance when a User is created
@@ -179,52 +191,58 @@ class FrequentTrans(models.Model):
                 return False
         return True
 
-# FundTransfer model to store fund transfers between users
+# FundTransfer model to handle UPI-based transfers
 class FundTransfer(models.Model):
     sender = models.ForeignKey(User, related_name='sent_funds', on_delete=models.CASCADE)
-    receiver = models.ForeignKey(User, related_name='received_funds', on_delete=models.CASCADE)
+    receiver_phone_number = models.CharField(max_length=15)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     transfer_date = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"Transfer from {self.sender.username} to {self.receiver.username}"
+        return f"Transfer from {self.sender.username} to phone number {self.receiver_phone_number}"
 
     def perform_transfer(self):
-        """Performs the fund transfer and updates balances."""
-        # Ensure the sender has sufficient balance
-        sender_balance = self.sender.balance.amount
-        if sender_balance < self.amount:
-            raise ValueError("Insufficient balance")
-
-        if self.sender == self.receiver:
+        """Performs the fund transfer using UPI and updates balances."""
+        if self.sender.userprofile.phone_number == self.receiver_phone_number:
             raise ValueError("Sender and receiver cannot be the same")
 
-        # Perform the transfer
-        self.sender.balance.amount -= self.amount
-        self.receiver.balance.amount += self.amount
+        # Find receiver user by phone number (UPI ID)
+        try:
+            receiver = User.objects.get(userprofile__phone_number=self.receiver_phone_number)
+        except User.DoesNotExist:
+            raise ValueError("Receiver with the provided phone number does not exist.")
 
-        # Save the balances after the transfer
-        self.sender.balance.save()
-        self.receiver.balance.save()
+        # Perform transfer
+        with transaction.atomic():
+            sender_balance = Balance.objects.select_for_update().get(user=self.sender)
+            receiver_balance = Balance.objects.select_for_update().get(user=receiver)
 
-        # Create transaction records for both sender and receiver
-        Transaction.objects.create(
-            user=self.sender,
-            amount=-self.amount,
-            description=f"Transfer to {self.receiver.username}",
-            transaction_type='fund_transfer'
-        )
-        Transaction.objects.create(
-            user=self.receiver,
-            amount=self.amount,
-            description=f"Transfer from {self.sender.username}",
-            transaction_type='fund_transfer'
-        )
+            if sender_balance.amount < self.amount:
+                raise ValueError("Insufficient balance")
 
-        # Save the FundTransfer instance after performing the transfer
+            # Deduct from sender and add to receiver
+            sender_balance.amount -= self.amount
+            receiver_balance.amount += self.amount
+
+            sender_balance.save()
+            receiver_balance.save()
+
+            # Create transactions for sender and receiver
+            Transaction.objects.create(
+                user=self.sender,
+                amount=-self.amount,
+                description=f"Transfer to {self.receiver_phone_number} (UPI)",
+                transaction_type='fund_transfer'
+            )
+            Transaction.objects.create(
+                user=receiver,
+                amount=self.amount,
+                description=f"Transfer from {self.sender.username} (UPI)",
+                transaction_type='fund_transfer'
+            )
+
         self.save()
-
-
+        
 class Profile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     balance = models.DecimalField(max_digits=10, decimal_places=2)

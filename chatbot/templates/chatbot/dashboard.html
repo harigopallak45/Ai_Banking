@@ -113,6 +113,58 @@
             </div>
         </div>
 
+<script>
+    function showForm(action) {
+        let formHtml = '';
+        switch(action) {
+            case 'qr':
+                formHtml = `<form method="POST" action="{% url 'transfer_money' %}">
+                    {% csrf_token %}
+                    <label>QR Code Transfer</label>
+                    <input type="text" name="qr_code" placeholder="Scan QR Code">
+                    <input type="submit" value="Transfer">
+                </form>`;
+                break;
+            case 'contacts':
+                formHtml = `<form method="POST" action="{% url 'transfer_money' %}">
+                    {% csrf_token %}
+                    <label>Pay to Contacts</label>
+                    <input type="text" name="recipient" placeholder="Enter contact name">
+                    <input type="number" name="amount" placeholder="Amount">
+                    <input type="submit" value="Transfer">
+                </form>`;
+                break;
+            case 'number':
+                formHtml = `<form method="POST" action="{% url 'transfer_money' %}">
+                    {% csrf_token %}
+                    <label>Pay to Number</label>
+                    <input type="text" name="mobile_number" placeholder="Enter mobile number">
+                    <input type="number" name="amount" placeholder="Amount">
+                    <input type="submit" value="Transfer">
+                </form>`;
+                break;
+            case 'bank':
+                formHtml = `<form method="POST" action="{% url 'transfer_money' %}">
+                    {% csrf_token %}
+                    <label>Bank Transfer</label>
+                    <input type="text" name="bank_account" placeholder="Enter bank account">
+                    <input type="number" name="amount" placeholder="Amount">
+                    <input type="submit" value="Transfer">
+                </form>`;
+                break;
+            case 'self':
+                formHtml = `<form method="POST" action="{% url 'transfer_money' %}">
+                    {% csrf_token %}
+                    <label>Self Transfer</label>
+                    <input type="number" name="amount" placeholder="Amount">
+                    <input type="submit" value="Transfer">
+                </form>`;
+                break;
+            // Add more cases for other actions
+        }
+        document.getElementById('dynamicForm').innerHTML = formHtml;
+    }
+</script>
         <!-- Right Column -->
         <div class="col-md-4">
             <!-- CIBIL Score -->
