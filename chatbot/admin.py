@@ -5,19 +5,28 @@ from .models import (
     FundTransfer, BillPayment, Balance, CIBIL
 )
 
-# Custom UserProfile Admin
+from django.contrib import admin
+from .models import UserProfile
+
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'phone_number', 'address')
-    search_fields = ('user__username', 'phone_number')
+    # Display user, phone number, address, current balance, and UPI
+    list_display = ('user', 'phone_number', 'address', 'current_balance', 'upi_id')
+    # Search by username, phone number, and UPI
+    search_fields = ('user__username', 'phone_number', 'upi')
+    # Filter by user
     list_filter = ('user',)
+    # Ordering by user
     ordering = ('user',)
+
+    # Custom form fields to include UPI
     fieldsets = (
         (None, {
-            'fields': ('user', 'phone_number', 'address')
+            'fields': ('user', 'phone_number', 'address', 'current_balance', 'upi_id')
         }),
     )
 
 admin.site.register(UserProfile, UserProfileAdmin)
+
 
 # Custom Transaction Admin
 class TransactionAdmin(admin.ModelAdmin):
@@ -75,13 +84,28 @@ class FixedDepositAdmin(admin.ModelAdmin):
 
 admin.site.register(FixedDeposit, FixedDepositAdmin)
 
-# Custom FundTransfer Admin
 class FundTransferAdmin(admin.ModelAdmin):
-    list_display = ('sender', 'receiver', 'amount', 'transfer_date')
-    search_fields = ('sender__username', 'receiver__username', 'amount')
+    # Display sender, receiver's phone number, amount, and transfer date
+    list_display = ('sender', 'get_receiver', 'amount', 'transfer_date')
+    # Search by sender username, receiver phone number, and amount
+    search_fields = ('sender__username', 'receiver_phone_number', 'amount')
+    # Filter by transfer date
     list_filter = ('transfer_date',)
+    # Order by most recent transfer
     ordering = ('-transfer_date',)
 
+    # Custom method to show the receiver's name (or phone number in case it's UPI)
+    def get_receiver(self, obj):
+        try:
+            # Try fetching the receiver user from the phone number
+            receiver = User.objects.get(userprofile__phone_number=obj.receiver_phone_number)
+            return receiver.username
+        except User.DoesNotExist:
+            return obj.receiver_phone_number  # fallback to phone number if no user found
+
+    get_receiver.short_description = 'Receiver'  # Customize the column name
+
+# Register the model with the custom admin
 admin.site.register(FundTransfer, FundTransferAdmin)
 
 # Custom BillPayment Admin
@@ -111,19 +135,19 @@ class CustomUserAdmin(admin.ModelAdmin):
         }),
     )
 
-# Re-register the default User model (the 'auth' app should handle it)
+# Register the User model using the custom admin if needed
 admin.site.unregister(User)  # Unregister the default User model if necessary
 # admin.site.register(User, CustomUserAdmin)  # Register the default User model
 
 # Custom Balance Admin
 class BalanceAdmin(admin.ModelAdmin):
-    list_display = ('user', 'amount')  # Changed 'balance' to 'amount' assuming it's the actual field name
+    list_display = ('user', 'amount')  # Assuming 'amount' is the actual field name
     search_fields = ('user__username',)
     list_filter = ('user',)
     ordering = ('user',)
     fieldsets = (
         (None, {
-            'fields': ('user', 'amount')  # Changed 'balance' to 'amount'
+            'fields': ('user', 'amount')  # 'amount' instead of 'balance'
         }),
     )
 

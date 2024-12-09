@@ -1,24 +1,33 @@
-from django.contrib.auth.models import AbstractUser, BaseUserManager, PermissionsMixin
+from django.contrib.auth import get_user_model
+from django.db import models, transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
-from django.contrib.auth import get_user_model
-from django.db import models
-from decimal import Decimal
-import random
-import string
+from django.core.exceptions import ValidationError
+import re
 
 # Get the custom user model
 User = get_user_model()
 
-# UserProfile model to include UPI information
+# UserProfile model to include UPI information and balance
 class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     phone_number = models.CharField(max_length=15, blank=True, null=True)
     address = models.TextField(blank=True, null=True)
     upi_id = models.CharField(max_length=255, blank=True, null=True)  # New field for UPI ID
+    current_balance = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
 
     def __str__(self) -> str:
         return self.user.username
+
+    def validate_upi_id(value):
+        """ Validate UPI ID format """
+        if value and not re.match(r'^[a-zA-Z0-9_.-]+@upi$', value):
+            raise ValidationError('Invalid UPI ID format.')
+
+    def clean(self):
+        if self.upi_id:
+            self.validate_upi_id(self.upi_id)
+
 
 # Transaction model to store transactions related to a user
 class Transaction(models.Model):
@@ -45,6 +54,7 @@ class Transaction(models.Model):
             ("can_edit_transactions", "Can edit transactions"),
         ]
 
+
 # BillPayment model to record user bill payments
 class BillPayment(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
@@ -57,14 +67,14 @@ class BillPayment(models.Model):
         return f"Payment of ₹{self.amount} for {self.bill_type} by {self.user.username}"
 
     def pay_bill(self):
-        # Check if the user has sufficient funds for the bill payment
-        user_balance = self.user.balance.amount
+        """Handle bill payment logic."""
+        user_balance = self.user.userprofile.balance
         if user_balance < self.amount:
             raise ValueError("Insufficient funds for bill payment")
 
         # Deduct balance for the bill payment
-        self.user.balance.amount -= self.amount
-        self.user.balance.save()
+        self.user.userprofile.balance -= self.amount
+        self.user.userprofile.save()
 
         self.paid = True
         self.save()
@@ -76,6 +86,7 @@ class BillPayment(models.Model):
             description=f"Bill payment for {self.bill_type}",
             transaction_type='bill_payment'
         )
+
 
 # Loan model to manage loans associated with users
 class Loan(models.Model):
@@ -89,16 +100,16 @@ class Loan(models.Model):
         return f"{self.user.username} - {self.loan_type} - ₹{self.amount}"
 
     def repay_loan(self, amount):
-        # Repay part of the loan
+        """Repay part of the loan"""
         if self.repaid:
             raise ValueError("Loan has already been fully repaid")
 
-        user_balance = self.user.balance.amount
+        user_balance = self.user.userprofile.balance
         if user_balance < amount:
             raise ValueError("Insufficient funds for loan repayment")
 
-        self.user.balance.amount -= amount
-        self.user.balance.save()
+        self.user.userprofile.balance -= amount
+        self.user.userprofile.save()
 
         # Create a transaction record for loan repayment
         Transaction.objects.create(
@@ -107,6 +118,7 @@ class Loan(models.Model):
             description=f"Loan repayment for {self.loan_type}",
             transaction_type='loan'
         )
+
 
 # FixedDeposit model for storing fixed deposit details for a user
 class FixedDeposit(models.Model):
@@ -117,45 +129,20 @@ class FixedDeposit(models.Model):
     def __str__(self):
         return f"{self.user.username} - ₹{self.amount} ({self.duration})"
 
-# CIBIL model to manage CIBIL score of the user
-class CIBIL(models.Model):
-    user = models.OneToOneField(User, on_delete=models.CASCADE)
-    score = models.DecimalField(max_digits=3, decimal_places=0, default=0)
 
-    def __str__(self):
-        return f"{self.user.username}'s CIBIL Score"
-
-    def update_cibil(self):
-        # Increase CIBIL score for successful loan repayment
-        successful_loans = self.user.loans.filter(repaid=True).count()
-        self.score += successful_loans * 10
-
-        # Penalize the score for unpaid bills
-        unpaid_bills = self.user.billpayment_set.filter(paid=False).count()
-        self.score -= unpaid_bills * 5
-
-        # Reward for consistent deposits
-        deposits = self.user.transactions.filter(transaction_type='deposit').count()
-        self.score += deposits * 2
-
-        # Prevent the score from exceeding limits
-        self.score = max(300, min(900, self.score))
-        self.save()
-
-# Signal to create a UserProfile and Balance instance when a User is created
+# Signal to create a UserProfile when a User is created
 @receiver(post_save, sender=User)
 def create_user_profile(sender, instance, created, **kwargs):
     if created:
         UserProfile.objects.create(user=instance)
-        Balance.objects.create(user=instance)  # Create a balance instance for the user
+
 
 # Signal to save the UserProfile when a User is saved
 @receiver(post_save, sender=User)
 def save_user_profile(sender, instance, **kwargs):
     if hasattr(instance, 'userprofile'):
         instance.userprofile.save()
-    if hasattr(instance, 'balance'):
-        instance.balance.save()  # Save the balance instance when the user is saved
+
 
 # FrequentTransfer model to track frequent transfers between users
 class FrequentTrans(models.Model):
@@ -191,6 +178,7 @@ class FrequentTrans(models.Model):
                 return False
         return True
 
+
 # FundTransfer model to handle UPI-based transfers
 class FundTransfer(models.Model):
     sender = models.ForeignKey(User, related_name='sent_funds', on_delete=models.CASCADE)
@@ -212,50 +200,71 @@ class FundTransfer(models.Model):
         except User.DoesNotExist:
             raise ValueError("Receiver with the provided phone number does not exist.")
 
-        # Perform transfer
+        # Perform transfer within an atomic block to ensure all changes are committed
         with transaction.atomic():
-            sender_balance = Balance.objects.select_for_update().get(user=self.sender)
-            receiver_balance = Balance.objects.select_for_update().get(user=receiver)
+            sender_balance = self.sender.userprofile.balance
+            receiver_balance = receiver.userprofile.balance
 
-            if sender_balance.amount < self.amount:
+            # Check if the sender has enough balance
+            if sender_balance < self.amount:
                 raise ValueError("Insufficient balance")
 
             # Deduct from sender and add to receiver
-            sender_balance.amount -= self.amount
-            receiver_balance.amount += self.amount
+            self.sender.userprofile.balance -= self.amount
+            receiver.userprofile.balance += self.amount
 
-            sender_balance.save()
-            receiver_balance.save()
+            # Save the updated user profiles
+            self.sender.userprofile.save()
+            receiver.userprofile.save()
 
-            # Create transactions for sender and receiver
+            # Create transaction records
             Transaction.objects.create(
                 user=self.sender,
-                amount=-self.amount,
-                description=f"Transfer to {self.receiver_phone_number} (UPI)",
+                amount=self.amount,
+                description=f"Fund Transfer to {receiver.username}",
                 transaction_type='fund_transfer'
             )
+
             Transaction.objects.create(
                 user=receiver,
                 amount=self.amount,
-                description=f"Transfer from {self.sender.username} (UPI)",
+                description=f"Fund Transfer from {self.sender.username}",
                 transaction_type='fund_transfer'
             )
 
-        self.save()
-        
-class Profile(models.Model):
-    user = models.OneToOneField(User, on_delete=models.CASCADE)
-    balance = models.DecimalField(max_digits=10, decimal_places=2)
+            # Update frequent transfer tracker only after ensuring the transfer is allowed
+            frequent_transfer, created = FrequentTrans.objects.get_or_create(sender=self.sender, receiver=receiver)
 
-    # Add other fields as needed
+            # Check if the transfer is allowed based on frequency
+            if frequent_transfer.is_transfer_allowed(self.amount):
+                frequent_transfer.add_transfer(self.amount)
+            else:
+                raise ValueError("Transfer frequency limit exceeded.")
 
-    def __str__(self):
-        return f"Profile of {self.user.username}"
-
-# Balance model to track user balances
 class Balance(models.Model):
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='balance')
-    amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    user = models.OneToOneField(UserProfile, on_delete=models.CASCADE)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    # other fields as needed
+
+# CIBIL model to manage CIBIL score of the user
+class CIBIL(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    score = models.DecimalField(max_digits=3, decimal_places=0, default=0)
 
     def __str__(self):
-        return f"Balance for {self.user.username} - ₹{self.amount}"
+        return f"{self.user.username}'s CIBIL Score"
+
+    def update_cibil(self):
+        """Update CIBIL score based on user actions."""
+        successful_loans = self.user.loans.filter(repaid=True).count()
+        self.score += successful_loans * 10
+
+        unpaid_bills = self.user.billpayment_set.filter(paid=False).count()
+        self.score -= unpaid_bills * 5
+
+        deposits = self.user.transactions.filter(transaction_type='deposit').count()
+        self.score += deposits * 2
+
+        # Prevent the score from exceeding limits
+        self.score = max(300, min(900, self.score))
+        self.save()

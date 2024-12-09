@@ -1,3 +1,4 @@
+import hashlib
 from django.shortcuts import render, redirect
 from django.contrib.auth import login, logout, authenticate
 from django.contrib.auth.decorators import login_required, permission_required
@@ -13,7 +14,6 @@ from rest_framework import status
 from .ml_utils.nlp_utils import predict_intent
 from decimal import Decimal
 from django.contrib.auth.models import User
-from .models import  User as Profile, FundTransfer  # Assuming Profile model stores balance
 
 
 # Home page view
@@ -24,31 +24,24 @@ def index(request):
 # User Registration
 def register(request):
     if request.method == 'POST':
-        name = request.POST['name']
-        mobile_number = request.POST['mobile_number']
-        password = request.POST['password']
+        form = RegistrationForm(request.POST)
+        if form.is_valid():
+            # Save the user and create a profile
+            user = form.save()
 
-        # Check if mobile number exists
-        if User.objects.filter(mobile_number=mobile_number).exists():
-            messages.error(request, 'Mobile number already registered.')
-            return redirect('register')
+            # Generate UPI ID and create user profile
+            upi_id = f"{user.username}@bankapp"
+            UserProfile.objects.create(user=user, upi_id=upi_id, current_balance=0.0)
 
-        # Hash the password
-        hashed_password = hashlib.sha256(password.encode()).hexdigest()
+            messages.success(request, f'Registration successful! Your UPI ID is {upi_id}')
+            return redirect('login')
+        else:
+            messages.error(request, 'Please correct the errors below.')
 
-        # Generate UPI ID
-        upi_id = f"{mobile_number}@bankapp"
+    else:
+        form = RegistrationForm()
 
-        # Create user
-        user = User(name=name, mobile_number=mobile_number, password=hashed_password, upi_id=upi_id, balance=0.0)
-        user.save()
-
-        messages.success(request, f'Registration successful! Your UPI ID is {upi_id}')
-        return redirect('login')
-
-    return render(request, 'register.html')
-
-
+    return render(request, 'chatbot/register.html', {'form': form})
 
 # User Login
 def user_login(request):
@@ -58,7 +51,7 @@ def user_login(request):
 
         # Check if the mobile number exists
         try:
-            user = User.objects.get(mobile_number=mobile_number)
+            user = User.objects.get(username=mobile_number)
         except User.DoesNotExist:
             messages.error(request, "Invalid mobile number. Please try again.")
             return redirect('login')
@@ -233,6 +226,7 @@ def transfer_money(request):
         sender_profile.save()
         recipient_profile.save()
 
+        # Record the transfer in FundTransfer model
         FundTransfer.objects.create(sender=sender, receiver=recipient_user, amount=amount)
 
         messages.success(request, f"Transferred ₹{amount} to {recipient} successfully.")
@@ -316,8 +310,9 @@ def dashboard_view(request):
     # Fetch fixed deposits for the logged-in user
     fixed_deposits = FixedDeposit.objects.filter(user=user)
 
-    # Calculate current balance (example, based on transactions)
-    balance = sum(transaction.amount for transaction in transactions)
+    # Calculate current balance (based on deposits and withdrawals in transactions)
+    balance = sum(transaction.amount for transaction in transactions if transaction.type == 'deposit') - \
+              sum(transaction.amount for transaction in transactions if transaction.type == 'withdrawal')
 
     context = {
         'user': user,
