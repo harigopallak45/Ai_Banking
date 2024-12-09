@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Banking Chatbot</title>
-        <!-- Bootstrap CSS -->
+    <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.10.5/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -14,6 +14,88 @@
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     {% load static %}
     <link rel="stylesheet" href="{% static 'chatbot/chat.css' %}">
+
+    <style>
+        /* Chatbox Styling */
+        #chatbox {
+            max-height: 400px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background-color: #f9f9f9;
+        }
+
+        .user-message, .bot-message {
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 5px;
+            word-wrap: break-word;
+        }
+
+        .user-message {
+            background-color: #e0f7fa;
+            text-align: left;
+        }
+
+        .bot-message {
+            background-color: #ffecb3;
+            text-align: left;
+        }
+
+        .chat-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #user_input {
+            width: 100%;
+            padding: 10px;
+            font-size: 1rem;
+            border-radius: 20px;
+            border: 1px solid #ccc;
+        }
+
+        #user_input:focus {
+            border-color: #007bff;
+            outline: none;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 10px;
+            font-size: 1.2rem;
+        }
+
+        .loading span {
+            animation: loading 1.5s infinite;
+        }
+
+        @keyframes loading {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .error-message {
+            color: red;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            #chatbox {
+                max-height: 300px;
+            }
+
+            .chat-container {
+                flex-direction: column;
+            }
+        }
+    </style>
 </head>
 <body>
     <div class="container mt-5">
@@ -22,48 +104,57 @@
         <div class="chat-container">
             <input type="text" id="user_input" placeholder="Ask a question...">
         </div>
-    </div>
-
-    <div id="response">
-        {% if response %}
-            <p>{{ response }}</p>
-        {% endif %}
+        <div id="response">
+            {% if response %}
+                <p>{{ response }}</p>
+            {% endif %}
+        </div>
     </div>
 
     <script>
         $(document).ready(function(){
-    // Function to handle user input and send it to the backend
-    $('#user_input').keypress(function(e){
-        if (e.which == 13) {  // Enter key
-            let query = $('#user_input').val();
+            // Function to handle user input and send it to the backend
+            $('#user_input').keypress(function(e){
+                if (e.which == 13) {  // Enter key
+                    let query = $('#user_input').val();
 
-            // Append user query to the chatbox
-            $('#chatbox').append("<div class='user-message'><strong>You:</strong> " + query + "</div>");
+                    // Append user query to the chatbox
+                    $('#chatbox').append("<div class='user-message'><strong>You:</strong> " + query + "</div>");
 
-            // Clear the input field after capturing the query
-            $('#user_input').val('');
+                    // Clear the input field after capturing the query
+                    $('#user_input').val('');
 
-            // Send the user query to the backend for processing
-            $.ajax({
-                url: '/chat/',  // Endpoint to handle user query
-                data: { query: query },
-                dataType: 'json',
-                success: function(data){
-                    // Append bot response to the chatbox
-                    $('#chatbox').append("<div class='bot-message'><strong>Bot:</strong> " + data.response + "</div>");
+                    // Show loading indicator while awaiting response
+                    $('#chatbox').append("<div class='loading'><span>...</span></div>");
+                    $('#chatbox').scrollTop($('#chatbox')[0].scrollHeight);  // Scroll to the bottom of chat
 
-                    // Scroll to the bottom of the chatbox to show the latest messages
-                    $('#chatbox').scrollTop($('#chatbox')[0].scrollHeight);
-                },
-                error: function(){
-                    // In case of an error, notify the user
-                    $('#chatbox').append("<div class='bot-message'><strong>Bot:</strong> Sorry, I didn't understand that. Can you try again?</div>");
+                    // Send the user query to the backend for processing
+                    $.ajax({
+                        url: '/chat/',  // Endpoint to handle user query
+                        data: { query: query },
+                        dataType: 'json',
+                        success: function(data){
+                            // Remove loading indicator
+                            $('.loading').remove();
+
+                            // Append bot response to the chatbox
+                            $('#chatbox').append("<div class='bot-message'><strong>Bot:</strong> " + data.response + "</div>");
+
+                            // Scroll to the bottom of the chatbox to show the latest messages
+                            $('#chatbox').scrollTop($('#chatbox')[0].scrollHeight);
+                        },
+                        error: function(){
+                            // Remove loading indicator
+                            $('.loading').remove();
+
+                            // In case of an error, notify the user
+                            $('#chatbox').append("<div class='bot-message'><strong>Bot:</strong> Sorry, I didn't understand that. Can you try again?</div>");
+                            $('#chatbox').scrollTop($('#chatbox')[0].scrollHeight);
+                        }
+                    });
                 }
             });
-        }
-    });
-});
-
+        });
     </script>
 </body>
 </html>
