@@ -26,15 +26,34 @@ def register(request):
         if form.is_valid():
             # Save the user and create a profile
             user = form.save()
-            # Generate UPI ID and create user profile
-            upi_id = f"{user.username}@bankapp"
-            UserProfile.objects.create(user=user, upi_id=upi_id, current_balance=0.0)
-            messages.success(request, f'Registration successful! Your UPI ID is {upi_id}')
+
+            # Extract phone number from form's cleaned data
+            phone_number = form.cleaned_data.get('phone_number')
+
+            # Generate UPI ID (use phone number for UPI if preferred)
+            upi_id = f"{phone_number}@bankapp"
+
+            # Create a UserProfile only if it doesn't exist (avoids IntegrityError)
+            profile, created = UserProfile.objects.get_or_create(
+                user=user,
+                defaults={
+                    'phone_number': phone_number,
+                    'upi_id': upi_id,
+                    'current_balance': 0.0
+                }
+            )
+
+            if created:
+                messages.success(request, f'Registration successful! Your UPI ID is {upi_id}')
+            else:
+                messages.warning(request, 'Profile already exists for this user.')
+
             return redirect('login')
         else:
             messages.error(request, 'Please correct the errors below.')
     else:
         form = RegistrationForm()
+
     return render(request, 'chatbot/register.html', {'form': form})
 
 

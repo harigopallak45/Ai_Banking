@@ -8,39 +8,66 @@ from django.contrib.auth.models import User
 from .models import UserProfile
 import hashlib
 
-
 class RegistrationForm(forms.Form):
     name = forms.CharField(max_length=100, label="Full Name")
-    mobile_number = forms.CharField(max_length=15, label="Mobile Number", widget=forms.TextInput(
-        attrs={'pattern': '[0-9]{10}', 'title': '10-digit mobile number'}))
+    mobile_number = forms.CharField(
+        max_length=15,
+        label="Mobile Number",
+        widget=forms.TextInput(attrs={'pattern': '[0-9]{10}', 'title': 'Enter a 10-digit mobile number'})
+    )
     password = forms.CharField(widget=forms.PasswordInput, label="Password")
     confirm_password = forms.CharField(widget=forms.PasswordInput, label="Confirm Password")
 
-    def clean(self):
-        cleaned_data = super().clean()
-        mobile_number = cleaned_data.get("mobile_number")
-        password = cleaned_data.get("password")
-        confirm_password = cleaned_data.get("confirm_password")
+    def clean_mobile_number(self):
+        """Validate that the mobile number is unique."""
+        mobile_number = self.cleaned_data.get('mobile_number')
+        if UserProfile.objects.filter(phone_number=mobile_number).exists():
+            raise forms.ValidationError("This mobile number is already registered.")
+        return mobile_number
 
-        # Check if passwords match
+    def clean_confirm_password(self):
+        """Ensure the password and confirm password match."""
+        password = self.cleaned_data.get('password')
+        confirm_password = self.cleaned_data.get('confirm_password')
+
         if password != confirm_password:
             raise forms.ValidationError("Passwords do not match.")
+        return confirm_password
 
-        # Check if mobile number is already registered
-        if User.objects.filter(username=mobile_number).exists():
-            raise forms.ValidationError("Mobile number already registered.")
-
+    def clean(self):
+        """Run overall form validation logic."""
+        cleaned_data = super().clean()
+        # Additional global checks (if any) can be done here
         return cleaned_data
 
     def save(self):
+        """Create a new User and UserProfile."""
         cleaned_data = self.cleaned_data
         name = cleaned_data['name']
         mobile_number = cleaned_data['mobile_number']
         password = cleaned_data['password']
 
-        # Create the user
-        user = User.objects.create_user(username=mobile_number, password=password, first_name=name)
+        # Check if the user already exists (redundant but acts as a failsafe)
+        user, created = User.objects.get_or_create(
+            username=mobile_number,
+            defaults={'password': password, 'first_name': name}
+        )
+
+        if not created:
+            raise forms.ValidationError("A user with this mobile number already exists.")
+
+        # Create or update the UserProfile (use get_or_create to avoid duplicate entries)
+        UserProfile.objects.get_or_create(
+            user=user,
+            defaults={
+                'phone_number': mobile_number,
+                'upi_id': f"{user.username}@bankapp",
+                'current_balance': 0.0
+            }
+        )
+
         return user
+
 
 class TransactionForm(forms.ModelForm):
     class Meta:
